@@ -13,11 +13,6 @@ class RotasConsultor {
 
   private registrarRotas() {
     this.router.get("/consultores", this.consultorController.buscarConsultores);
-    this.router.post(
-      "/consultores/meta-diaria",
-      this.consultorController.criarMetaDiaria,
-    );
-
     this.router.get(
       "/consultor/disponiveis/empresa-exclusiva/:seq_empresa",
       this.consultorController.buscarConsultoresDisponiveisEmpresaExclusiva,
@@ -26,14 +21,6 @@ class RotasConsultor {
     this.router.get(
       "/consultor/disponiveis/empresa/:seq_empresa",
       this.consultorController.buscarConsultoresDisponiveisEmpresa,
-    );
-    this.router.get(
-      "/consultores/:seq/meta-mensal",
-      this.consultorController.buscarMetaMensalPorSeq,
-    );
-    this.router.put(
-      "/consultores/:seq/meta-mensal",
-      this.consultorController.atualizarMetaMensal,
     );
     this.router.get(
       "/consultores/:seq",
