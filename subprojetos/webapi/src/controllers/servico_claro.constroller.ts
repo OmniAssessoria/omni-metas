@@ -23,10 +23,6 @@ class ServicoClaroController {
     this.buscarDashboardBase = this.buscarDashboardBase.bind(this);
     this.buscarDashboardPorIndicacao =
       this.buscarDashboardPorIndicacao.bind(this);
-    this.buscarDashboardEmpresasInfo =
-      this.buscarDashboardEmpresasInfo.bind(this);
-    this.buscarDashboardEmpresasCarteiraInfo =
-      this.buscarDashboardEmpresasCarteiraInfo.bind(this);
     this.gerarLayoutImagemLinhas = this.gerarLayoutImagemLinhas.bind(this);
     this.gerarLayoutImagemProposta = this.gerarLayoutImagemProposta.bind(this);
     this.gerarLayoutImagemPropostaPortabilidade =
@@ -252,60 +248,6 @@ class ServicoClaroController {
       res.status(statusCode).json({
         status: false,
         mensagem: `Erro ao buscar dados do dashboard para a indicação: ${req.params.tipo_indicacao}`,
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async buscarDashboardEmpresasInfo(
-    req: Request,
-    res: Response,
-  ): Promise<void> {
-    try {
-      const dadosEmpresas =
-        await this.servicoClaroService.obterDashboardEmpresasInfo();
-
-      res.status(200).json({
-        status: true,
-        mensagem: "Dashboard de funil CPC (Empresas) carregado com sucesso.",
-        dados: dadosEmpresas,
-      });
-    } catch (error: any) {
-      console.error(
-        `[API GET ERROR] Falha ao buscar Dashboard Empresas:`,
-        error.message,
-      );
-      res.status(500).json({
-        status: false,
-        mensagem: "Erro ao buscar dados consolidados das empresas (Funil CPC).",
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async buscarDashboardEmpresasCarteiraInfo(
-    req: Request,
-    res: Response,
-  ): Promise<void> {
-    try {
-      const dadosCarteira =
-        await this.servicoClaroService.obterDashboardEmpresasCarteiraInfo();
-
-      res.status(200).json({
-        status: true,
-        mensagem: "Dashboard de Empresas em Carteira carregado com sucesso.",
-        total_registros: dadosCarteira.length,
-        dados: dadosCarteira,
-      });
-    } catch (error: any) {
-      console.error(
-        `[API GET ERROR] Falha ao buscar Dashboard Empresas Carteira:`,
-        error.message,
-      );
-      res.status(500).json({
-        status: false,
-        mensagem:
-          "Erro interno ao buscar as informações das empresas encarteiradas.",
         detalhes: error.message,
       });
     }

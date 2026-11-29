@@ -2,34 +2,6 @@ import { INovoHistoricoEmpresaConsultor } from "../interfaces/novo_historico_emp
 import pool from "../module/postgresdb/conexao.js";
 
 export default class ServicoClaroRepository {
-  async buscarDashboardEmpresasInfo() {
-    const query = `SELECT * FROM omni.vw_dash_funil_cpc;`;
-    try {
-      const result = await pool.query(query);
-      return result.rows[0];
-    } catch (error) {
-      console.error(
-        "[ServicoClaroRepository] Erro ao buscar Dashboard Funil CPC (vw_dash_funil_cpc):",
-        error,
-      );
-      throw error;
-    }
-  }
-
-  async buscarDashboardEmpresasCarteira() {
-    const query = `SELECT * FROM omni.vw_empresas_carteira;`;
-    try {
-      const result = await pool.query(query);
-      return result.rows;
-    } catch (error) {
-      console.error(
-        "[ServicoClaroRepository] Erro ao buscar dados da view (vw_empresas_carteira):",
-        error,
-      );
-      throw error;
-    }
-  }
-
   async buscarMotivoDeclinioPorNome(motivo_str: string) {
     const query = `
       SELECT seq_motivo_declinio, situacao_atendimento 
@@ -373,7 +345,7 @@ export default class ServicoClaroRepository {
       WHERE sc.seq_consultor IS NOT NULL 
         AND sc.crm = TRUE 
         AND sc.situacao = 'ABERTO' 
-        AND sc.cpc = FALSE;
+        AND sc.cpc = FALSE AND e.iw = true;
     `;
     try {
       const result = await pool.query(query);
