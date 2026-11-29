@@ -385,7 +385,7 @@ export default class DisparoWhatsappRepository {
           AND s.indicacao = $1
           AND s.situacao = 'ABERTO'
           AND s.crm = false
-          AND s.cpc = false
+          AND s.cpc = false AND e.iw = true
           -- Não dispara para empresa com CRM ABERTO, GANHO ou aguardando resposta dentro de 15 dias
           AND NOT EXISTS (
             SELECT 1
