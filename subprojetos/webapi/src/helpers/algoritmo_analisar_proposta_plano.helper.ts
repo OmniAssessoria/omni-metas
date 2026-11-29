@@ -1,8 +1,65 @@
 import { PLANOS_DISPONIVEIS } from "../configs/planos_proposta.config";
 
+export interface LinhaRequisitoAnalise {
+  numero_linha: string;
+  plano_atual: string;
+  gb_atual: number;
+  valor_atual: number;
+  valor_minimo_permitido: number;
+}
+
+interface PlanoCatalogoIndexado {
+  originalIndex: number;
+  gb: number;
+  bonus: number;
+  valor: number;
+  valorCentavos: number;
+}
+
+interface EstadoDP {
+  gbBase: number;
+  bonus: number;
+  totalGbComBonus: number;
+  indicesPlanos: number[];
+}
+
 export class AnalisadorPlanosHelper {
+  private readonly PERCENTUAL_MANUTENCAO_MINIMA = 95; // Redução máxima de 5% por linha (mantém >= 95%)
+  private readonly MARGEM_AUMENTO_INICIAL = 1.06;     // +6% inicial na oferta Mais GB
+  private readonly MARGEM_AUMENTO_MAXIMA = 1.40;      // +40% teto máximo na oferta Mais GB
+  private readonly PASSO_MARGEM_AUMENTO = 0.02;       // Incremento de 2% por tentativa
+
   private arredondarCentavos(valor: number): number {
     return Math.round(valor * 100) / 100;
+  }
+
+  private paraCentavos(valor: number): number {
+    return Math.round(valor * 100);
+  }
+
+  /**
+   * Calcula o valor mínimo exato (teto de 5% de redução) em reais para exibição/auditoria.
+   * Ex.: R$ 52,63 -> R$ 50,00 (pois R$ 49,99 representaria 5,016% de redução).
+   */
+  private calcularValorMinimoLinha(valorAtualLinha: number): number {
+    const linhaCentavos = this.paraCentavos(valorAtualLinha);
+    const minimoCentavos = Math.ceil(
+      (linhaCentavos * this.PERCENTUAL_MANUTENCAO_MINIMA) / 100,
+    );
+    return minimoCentavos / 100;
+  }
+
+  /**
+   * Valida a parede de valor por linha sem erro de ponto flutuante.
+   * Retorna true somente se a redução for de no máximo 5,00%.
+   */
+  private atendeParedeDeValor(
+    valorPlano: number,
+    valorAtualLinha: number,
+  ): boolean {
+    const planoCentavos = this.paraCentavos(valorPlano);
+    const linhaCentavos = this.paraCentavos(valorAtualLinha);
+    return planoCentavos * 100 >= linhaCentavos * this.PERCENTUAL_MANUTENCAO_MINIMA;
   }
 
   public extrairGb(texto: any): number {
@@ -28,17 +85,25 @@ export class AnalisadorPlanosHelper {
     let total_valor = 0;
     let total_gb = 0;
     let total_linhas = 0;
-
     const linhas_requisitos: number[] = [];
+    const linhas_detalhes: LinhaRequisitoAnalise[] = [];
 
     for (const servico of servicos) {
       if (servico.linha_ativa === false) continue;
 
       const plano = servico.plano || "";
-      const valor = Number(servico.valor) || 0;
+      const valor = this.arredondarCentavos(Number(servico.valor) || 0);
       const gbBase = this.extrairGb(plano);
+      const valorMinimoPermitido = this.calcularValorMinimoLinha(valor);
 
       linhas_requisitos.push(gbBase);
+      linhas_detalhes.push({
+        numero_linha: servico.numero_linha ? String(servico.numero_linha) : "",
+        plano_atual: plano,
+        gb_atual: gbBase,
+        valor_atual: valor,
+        valor_minimo_permitido: valorMinimoPermitido,
+      });
 
       if (!planos_agrupados[plano]) {
         planos_agrupados[plano] = {
@@ -68,13 +133,23 @@ export class AnalisadorPlanosHelper {
       total_gb,
       total_linhas,
       linhas_requisitos,
+      linhas_detalhes,
       servicos,
     };
   }
 
+  /**
+   * Oferta Econômica:
+   * - Aplica parede de valor por linha (redução máxima de 5% no valor da linha).
+   * - Não aplica parede de GB (permite reduzir franquia individual e total).
+   * - Em empate de menor valor, escolhe o plano com mais GB total (base + bônus).
+   */
   public encontrarMelhorOfertaEconomica(analiseAtual: any) {
     const planos = PLANOS_DISPONIVEIS;
-    const linhasReq = analiseAtual.linhas_requisitos as number[];
+    const linhasDetalhes = (analiseAtual.linhas_detalhes ||
+      []) as LinhaRequisitoAnalise[];
+
+    if (linhasDetalhes.length === 0) return null;
 
     let totalValorOferta = 0;
     let totalGbOferta = 0;
@@ -82,16 +157,21 @@ export class AnalisadorPlanosHelper {
     const contagemPlanos: Record<number, any> = {};
     const planosEscolhidosPorLinha: any[] = [];
 
-    for (const gbMinimoLinha of linhasReq) {
+    for (const linha of linhasDetalhes) {
       const planosValidos = planos
         .map((p, idx) => ({ ...p, originalIndex: idx }))
-        .filter((p) => p.gb >= gbMinimoLinha);
+        .filter((p) => this.atendeParedeDeValor(p.valor, linha.valor_atual));
 
       if (planosValidos.length === 0) {
         return null;
       }
+      planosValidos.sort((a, b) => {
+        if (a.valor !== b.valor) return a.valor - b.valor;
+        const gbTotalDiff = b.gb + b.bonus - (a.gb + a.bonus);
+        if (gbTotalDiff !== 0) return gbTotalDiff;
+        return b.gb - a.gb;
+      });
 
-      planosValidos.sort((a, b) => a.valor - b.valor);
       const melhorPlano = planosValidos[0];
 
       planosEscolhidosPorLinha.push({
@@ -128,156 +208,177 @@ export class AnalisadorPlanosHelper {
 
   public encontrarMelhorOfertaMaisGb(analiseAtual: any, ofertaEconomica?: any) {
     const planos = PLANOS_DISPONIVEIS;
-    const linhasReq = analiseAtual.linhas_requisitos as number[];
+    const linhasDetalhes = (analiseAtual.linhas_detalhes ||
+      []) as LinhaRequisitoAnalise[];
+
+    if (linhasDetalhes.length === 0) return null;
 
     const valorEco = ofertaEconomica ? ofertaEconomica.total_valor : -1;
+    const valorEcoCentavos =
+      ofertaEconomica ? this.paraCentavos(ofertaEconomica.total_valor) : -1;
     const gbTotalEco = ofertaEconomica
       ? ofertaEconomica.total_gb_com_bonus
       : -1;
 
     const valorBaseParaMargem = Math.max(analiseAtual.total_valor, valorEco);
+    const valorBaseCentavos = this.paraCentavos(valorBaseParaMargem);
 
-    const planosValidosPorLinha = linhasReq.map((gbMinimo) => {
-      return planos.filter((p) => p.gb >= gbMinimo);
-    });
+    const catalogoIndexado: PlanoCatalogoIndexado[] = planos.map((p, idx) => ({
+      originalIndex: idx,
+      gb: p.gb,
+      bonus: p.bonus,
+      valor: p.valor,
+      valorCentavos: this.paraCentavos(p.valor),
+    }));
 
-    if (planosValidosPorLinha.some((lista) => lista.length === 0)) return null;
-
-    const custoMinimoPorLinha = planosValidosPorLinha.map((lista) =>
-      Math.min(...lista.map((p) => p.valor)),
+    const planosValidosPorLinha: PlanoCatalogoIndexado[][] = linhasDetalhes.map(
+      (linha) =>
+        catalogoIndexado.filter((p) =>
+          this.atendeParedeDeValor(p.valor, linha.valor_atual),
+        ),
     );
-    const sufixoCustoMinimo = new Array(linhasReq.length).fill(0);
-    let acumulado = 0;
-    for (let i = linhasReq.length - 1; i >= 0; i--) {
-      acumulado = this.arredondarCentavos(acumulado + custoMinimoPorLinha[i]);
-      sufixoCustoMinimo[i] = acumulado;
+
+    if (planosValidosPorLinha.some((lista) => lista.length === 0)) {
+      return null;
     }
 
-    const buscarComLimite = (multiplicadorLimite: number) => {
-      const limiteValorPermitido = this.arredondarCentavos(
-        valorBaseParaMargem * multiplicadorLimite,
-      );
-      let melhorOferta: any = null;
+    const qtdLinhas = linhasDetalhes.length;
+    const custoMinimoPorLinha = planosValidosPorLinha.map((lista) =>
+      Math.min(...lista.map((p) => p.valorCentavos)),
+    );
 
-      const gerarRecursivo = (
-        indexLinha: number,
-        gbAcumulado: number,
-        bonusAcumulado: number,
-        valorAcumulado: number,
-        contagemAtual: Record<number, number>,
-        planosEscolhidos: any[], 
-      ) => {
-        const custoNecessarioRestante =
-          indexLinha < linhasReq.length ? sufixoCustoMinimo[indexLinha] : 0;
+    const sufixoCustoMinimoCentavos = new Array<number>(qtdLinhas + 1).fill(0);
+    for (let i = qtdLinhas - 1; i >= 0; i--) {
+      sufixoCustoMinimoCentavos[i] =
+        sufixoCustoMinimoCentavos[i + 1] + custoMinimoPorLinha[i];
+    }
 
-        if (
-          this.arredondarCentavos(valorAcumulado + custoNecessarioRestante) >
-          limiteValorPermitido
-        ) {
-          return;
-        }
+    const construirCombo = (indicesPlanos: number[]) => {
+      const contagem: Record<number, number> = {};
+      for (const idx of indicesPlanos) {
+        contagem[idx] = (contagem[idx] || 0) + 1;
+      }
 
-        if (indexLinha === linhasReq.length) {
-          const totalGbComBonus = gbAcumulado + bonusAcumulado;
-
-          if (valorAcumulado < valorBaseParaMargem) {
-            return;
-          }
-
-          if (ofertaEconomica) {
-            if (valorAcumulado <= valorEco || totalGbComBonus <= gbTotalEco) {
-              return;
-            }
-          }
-
-          const ofertaAtual = {
-            combo: converterContagemParaCombo(contagemAtual, planos),
-            planos_por_linha: [...planosEscolhidos], 
-            total_gb: gbAcumulado,
-            total_gb_com_bonus: totalGbComBonus,
-            total_valor: valorAcumulado,
-          };
-
-          if (
-            !melhorOferta ||
-            ofertaAtual.total_gb_com_bonus > melhorOferta.total_gb_com_bonus
-          ) {
-            melhorOferta = ofertaAtual;
-          } else if (
-            ofertaAtual.total_gb_com_bonus === melhorOferta.total_gb_com_bonus
-          ) {
-            if (ofertaAtual.total_valor < melhorOferta.total_valor) {
-              melhorOferta = ofertaAtual;
-            }
-          }
-          return;
-        }
-
-        const planosParaLinha = planosValidosPorLinha[indexLinha];
-
-        for (let i = 0; i < planosParaLinha.length; i++) {
-          const plano = planosParaLinha[i];
-          const planoOriginalIndex = planos.indexOf(plano);
-
-          contagemAtual[planoOriginalIndex] =
-            (contagemAtual[planoOriginalIndex] || 0) + 1;
-
-          planosEscolhidos.push({
-            gb: plano.gb,
-            valor: plano.valor,
-            bonus: plano.bonus,
-          });
-
-          gerarRecursivo(
-            indexLinha + 1,
-            gbAcumulado + plano.gb,
-            bonusAcumulado + plano.bonus,
-            this.arredondarCentavos(valorAcumulado + plano.valor),
-            contagemAtual,
-            planosEscolhidos, 
-          );
-
-          planosEscolhidos.pop();
-
-          contagemAtual[planoOriginalIndex] -= 1;
-          if (contagemAtual[planoOriginalIndex] === 0) {
-            delete contagemAtual[planoOriginalIndex];
-          }
-        }
-      };
-
-      gerarRecursivo(0, 0, 0, 0, {}, []); 
-      return melhorOferta;
+      return Object.entries(contagem).map(([idxStr, qtd]) => {
+        const plano = planos[Number(idxStr)];
+        return {
+          qtd,
+          gb: plano.gb,
+          valor: plano.valor,
+          bonus: plano.bonus,
+        };
+      });
     };
 
-    const converterContagemParaCombo = (
-      contagem: Record<number, number>,
-      planosRef: any[],
-    ) => {
-      const combo = [];
-      for (const idxStr in contagem) {
-        const idx = Number(idxStr);
-        const qtd = contagem[idx];
-        if (qtd > 0) {
-          combo.push({
-            qtd,
-            gb: planosRef[idx].gb,
-            valor: planosRef[idx].valor,
-            bonus: planosRef[idx].bonus,
-          });
+    const buscarComLimite = (multiplicadorLimite: number) => {
+      const limiteValorCentavos = this.paraCentavos(
+        this.arredondarCentavos(valorBaseParaMargem * multiplicadorLimite),
+      );
+
+      if (sufixoCustoMinimoCentavos[0] > limiteValorCentavos) {
+        return null;
+      }
+
+      let estadosAtuais = new Map<number, EstadoDP>();
+      estadosAtuais.set(0, {
+        gbBase: 0,
+        bonus: 0,
+        totalGbComBonus: 0,
+        indicesPlanos: [],
+      });
+
+      for (let i = 0; i < qtdLinhas; i++) {
+        const proximosEstados = new Map<number, EstadoDP>();
+        const custoMinimoRestante = sufixoCustoMinimoCentavos[i + 1];
+        const planosDaLinha = planosValidosPorLinha[i];
+
+        for (const [valorAtualCentavos, estado] of estadosAtuais.entries()) {
+          for (const plano of planosDaLinha) {
+            const novoValorCentavos = valorAtualCentavos + plano.valorCentavos;
+            if (novoValorCentavos + custoMinimoRestante > limiteValorCentavos) {
+              continue;
+            }
+
+            const novoGbBase = estado.gbBase + plano.gb;
+            const novoBonus = estado.bonus + plano.bonus;
+            const novoTotalGbComBonus = novoGbBase + novoBonus;
+
+            const existente = proximosEstados.get(novoValorCentavos);
+
+            if (
+              !existente ||
+              novoTotalGbComBonus > existente.totalGbComBonus ||
+              (novoTotalGbComBonus === existente.totalGbComBonus &&
+                novoGbBase > existente.gbBase)
+            ) {
+              proximosEstados.set(novoValorCentavos, {
+                gbBase: novoGbBase,
+                bonus: novoBonus,
+                totalGbComBonus: novoTotalGbComBonus,
+                indicesPlanos: [...estado.indicesPlanos, plano.originalIndex],
+              });
+            }
+          }
+        }
+
+        estadosAtuais = proximosEstados;
+        if (estadosAtuais.size === 0) return null;
+      }
+
+      let melhorValorCentavos = -1;
+      let melhorEstado: EstadoDP | null = null;
+
+      for (const [valorFinalCentavos, estado] of estadosAtuais.entries()) {
+        if (valorFinalCentavos < valorBaseCentavos) {
+          continue;
+        }
+
+        if (ofertaEconomica) {
+          if (
+            valorFinalCentavos <= valorEcoCentavos ||
+            estado.totalGbComBonus <= gbTotalEco
+          ) {
+            continue;
+          }
+        }
+
+        if (
+          !melhorEstado ||
+          estado.totalGbComBonus > melhorEstado.totalGbComBonus ||
+          (estado.totalGbComBonus === melhorEstado.totalGbComBonus &&
+            valorFinalCentavos < melhorValorCentavos)
+        ) {
+          melhorEstado = estado;
+          melhorValorCentavos = valorFinalCentavos;
         }
       }
-      return combo;
+
+      if (!melhorEstado) return null;
+
+      const planos_por_linha = melhorEstado.indicesPlanos.map((idx) => ({
+        gb: planos[idx].gb,
+        valor: planos[idx].valor,
+        bonus: planos[idx].bonus,
+      }));
+
+      return {
+        combo: construirCombo(melhorEstado.indicesPlanos),
+        planos_por_linha,
+        total_gb: melhorEstado.gbBase,
+        total_gb_com_bonus: melhorEstado.totalGbComBonus,
+        total_valor: melhorValorCentavos / 100,
+      };
     };
 
     let ofertaEncontrada = null;
-    let margemAtual = 1.06;
-    const margemMaxima = 1.4;
+    let margemAtual = this.MARGEM_AUMENTO_INICIAL;
 
-    while (!ofertaEncontrada && margemAtual <= margemMaxima) {
+    while (!ofertaEncontrada && margemAtual <= this.MARGEM_AUMENTO_MAXIMA) {
       ofertaEncontrada = buscarComLimite(margemAtual);
       if (!ofertaEncontrada) {
-        margemAtual = this.arredondarCentavos(margemAtual + 0.02);
+        margemAtual = this.arredondarCentavos(
+          margemAtual + this.PASSO_MARGEM_AUMENTO,
+        );
       }
     }
 

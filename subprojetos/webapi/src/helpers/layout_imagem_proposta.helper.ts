@@ -77,6 +77,25 @@ export function gerarHtmlPropostaCompleta(proposta: any): string {
 
     const economia = eco ? atual.total_valor - eco_total_val : 0;
     const ganho_gb = turbo ? turbo_total_gb - atual.total_gb : 0;
+    const ganho_gb_sobre_eco =
+        eco && turbo ? turbo_total_gb - eco_total_gb : 0;
+
+    const textoDestaqueEco =
+        economia > 0
+            ? `<strong>Economia de R$ ${economia.toFixed(2)}/mês</strong>
+               <p>Redução preservando a estrutura do contrato</p>`
+            : `<strong>Plano Otimizado</strong>
+               <p>Menor investimento disponível para o perfil</p>`;
+
+    const textoDestaqueTurbo =
+        ganho_gb > 0
+            ? `<strong>+${ganho_gb.toFixed(0)} GB Extras</strong>
+               <p>Mais internet em relação ao plano atual</p>`
+            : ganho_gb_sobre_eco > 0
+                ? `<strong>+${ganho_gb_sobre_eco.toFixed(0)} GB vs. Econômica</strong>
+                 <p>${turbo_total_gb.toFixed(0)} GB totais compartilháveis</p>`
+                : `<strong>${turbo_total_gb.toFixed(0)} GB Totais</strong>
+                 <p>Pacote ampliado de dados</p>`;
 
     const gerarTabelaProposta = (oferta: any) => {
         if (
@@ -291,6 +310,9 @@ export function gerarHtmlPropostaCompleta(proposta: any): string {
             <div class="glass table-section">
                 <h2>💰 Detalhamento - Oferta Econômica</h2>
                 ${gerarTabelaProposta(eco)}
+                <div class="highlight-box">
+                    ${textoDestaqueEco}
+                </div>
             </div>`
             : ""
         }
@@ -300,6 +322,9 @@ export function gerarHtmlPropostaCompleta(proposta: any): string {
             <div class="glass table-section">
                 <h2>🚀 Detalhamento - Oferta Mais GB</h2>
                 ${gerarTabelaProposta(turbo)}
+                <div class="highlight-box">
+                    ${textoDestaqueTurbo}
+                </div>
             </div>`
             : ""
         }
