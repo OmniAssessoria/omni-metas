@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from "react";
-import { useVirtualizer } from "@tanstack/react-virtual"; // <-- IMPORTAÇÃO ADICIONADA
+import { useVirtualizer } from "@tanstack/react-virtual"; 
 import { Sidebar } from "@/components/sidebar_consultores/sidebar_consultor";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -221,7 +221,7 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
 
         try {
           cachedData = sessionStorage.getItem(cacheKey);
-        } catch (e) {}
+        } catch (e) { }
 
         if (cachedData) {
           try {
@@ -241,7 +241,7 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
           setConsultores(listaConsultores);
           try {
             sessionStorage.setItem(cacheKey, JSON.stringify(listaConsultores));
-          } catch (e) {}
+          } catch (e) { }
         }
       } catch (error) {
         console.error("Falha na busca de consultores:", error);
@@ -367,8 +367,8 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
   const rowVirtualizer = useVirtualizer({
     count: dadosFiltrados.length,
     getScrollElement: () => tableContainerRef.current,
-    estimateSize: () => 64, 
-    overscan: 5, 
+    estimateSize: () => 64,
+    overscan: 5,
   });
 
   const virtualItems = rowVirtualizer.getVirtualItems();
@@ -376,7 +376,7 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
   const paddingBottom =
     virtualItems.length > 0
       ? rowVirtualizer.getTotalSize() -
-        virtualItems[virtualItems.length - 1].end
+      virtualItems[virtualItems.length - 1].end
       : 0;
 
   const handleToggleTodasEmpresas = (checked: boolean) => {
@@ -477,7 +477,7 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
       console.error("Erro ao atribuir novo consultor:", error);
       alert(
         error.response?.data?.mensagem ||
-          "Ocorreu um erro ao salvar o novo consultor. Tente novamente.",
+        "Ocorreu um erro ao salvar o novo consultor. Tente novamente.",
       );
     } finally {
       setIsSalvandoAtribuicao(false);
@@ -786,60 +786,60 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
           <div className="flex flex-col items-end gap-3">
             {(consultoresEnvio.length > 0 ||
               empresasSelecionadas.length > 0) && (
-              <div className="flex flex-wrap justify-end gap-2 max-w-lg">
-                {consultoresEnvio.map((id) => {
-                  const nomeConsultor =
-                    mapaConsultores.get(id)?.nome || "Desconhecido";
+                <div className="flex flex-wrap justify-end gap-2 max-w-lg">
+                  {consultoresEnvio.map((id) => {
+                    const nomeConsultor =
+                      mapaConsultores.get(id)?.nome || "Desconhecido";
 
-                  const totalDoConsultor = dadosGeraisFiltrados.filter(
-                    (item) => item.seq_consultor === id,
-                  ).length;
+                    const totalDoConsultor = dadosGeraisFiltrados.filter(
+                      (item) => item.seq_consultor === id,
+                    ).length;
 
-                  const qtdParaEnviar =
-                    typeof limiteEnvio === "number" && limiteEnvio > 0
-                      ? limiteEnvio
-                      : totalDoConsultor;
+                    const qtdParaEnviar =
+                      typeof limiteEnvio === "number" && limiteEnvio > 0
+                        ? limiteEnvio
+                        : totalDoConsultor;
 
-                  return (
-                    <span
-                      key={`badge-consultor-${id}`}
-                      className="inline-flex items-center gap-2 rounded-full border border-yellow-300 bg-yellow-50 pl-3 pr-1 py-1 text-sm text-yellow-800 shadow-sm"
-                    >
-                      <Users size={14} className="opacity-70" />
-                      <span className="font-semibold">{nomeConsultor}</span>
+                    return (
                       <span
-                        className="flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-blue-900 rounded-full shadow-sm min-w-[24px]"
-                        title="Quantidade de serviços que serão enviados ao CRM Omni"
+                        key={`badge-consultor-${id}`}
+                        className="inline-flex items-center gap-2 rounded-full border border-yellow-300 bg-yellow-50 pl-3 pr-1 py-1 text-sm text-yellow-800 shadow-sm"
                       >
-                        {qtdParaEnviar}
-                      </span>
+                        <Users size={14} className="opacity-70" />
+                        <span className="font-semibold">{nomeConsultor}</span>
+                        <span
+                          className="flex items-center justify-center px-2 py-0.5 text-xs font-bold text-white bg-blue-900 rounded-full shadow-sm min-w-[24px]"
+                          title="Quantidade de serviços que serão enviados ao CRM Omni"
+                        >
+                          {qtdParaEnviar}
+                        </span>
 
+                        <button
+                          onClick={() => handleRemoverConsultorEnvio(id)}
+                          className="p-1 ml-1 transition-colors rounded-full hover:bg-red-100 hover:text-red-700 text-yellow-600"
+                          title="Remover"
+                        >
+                          <X size={14} />
+                        </button>
+                      </span>
+                    );
+                  })}
+
+                  {empresasSelecionadas.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm text-emerald-700 shadow-sm">
+                      <CheckSquare size={14} />
+                      {empresasSelecionadas.length} Empresa(s) Selecionada(s)
                       <button
-                        onClick={() => handleRemoverConsultorEnvio(id)}
-                        className="p-1 ml-1 transition-colors rounded-full hover:bg-red-100 hover:text-red-700 text-yellow-600"
-                        title="Remover"
+                        onClick={() => setEmpresasSelecionadas([])}
+                        className="p-0.5 transition-colors rounded-full hover:bg-emerald-200"
+                        title="Limpar seleção de empresas"
                       >
                         <X size={14} />
                       </button>
                     </span>
-                  );
-                })}
-
-                {empresasSelecionadas.length > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm text-emerald-700 shadow-sm">
-                    <CheckSquare size={14} />
-                    {empresasSelecionadas.length} Empresa(s) Selecionada(s)
-                    <button
-                      onClick={() => setEmpresasSelecionadas([])}
-                      className="p-0.5 transition-colors rounded-full hover:bg-emerald-200"
-                      title="Limpar seleção de empresas"
-                    >
-                      <X size={14} />
-                    </button>
-                  </span>
-                )}
-              </div>
-            )}
+                  )}
+                </div>
+              )}
 
             <div className="flex items-center gap-3">
               <div className="w-80">
@@ -1136,13 +1136,13 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
                             Qtd. Linhas
                           </TableHead>
                           <TableHead className="text-right bg-muted">
-                            Fim Contrato
-                          </TableHead>
-                          <TableHead className="text-right bg-muted">
                             Última Leitura
                           </TableHead>
                           <TableHead className="text-right bg-muted">
                             Docdrive
+                          </TableHead>
+                          <TableHead className="text-right bg-muted">
+                            Territorio
                           </TableHead>
                           <TableHead className="text-center bg-muted">
                             Ações
@@ -1235,10 +1235,6 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
                                   {item.qtd_servico_claro}
                                 </Button>
                               </TableCell>
-
-                              <TableCell className="text-right text-white">
-                                {formatarDataApenasDia(item.dt_fim_contrato)}
-                              </TableCell>
                               <TableCell className="text-right whitespace-nowrap">
                                 <span className="text-white mr-2">
                                   {formatarDataApenasDia(
@@ -1253,6 +1249,9 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
                               </TableCell>
                               <TableCell className="text-right whitespace-nowrap">
                                 {item.servico_docdrive || "-"}
+                              </TableCell>
+                              <TableCell className="text-right text-white">
+                                {formatarDataApenasDia(item.carteira_territorio)}
                               </TableCell>
                               <TableCell className="text-center">
                                 <div className="flex justify-center gap-2">
@@ -1395,13 +1394,12 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
                           </TableCell>
                           <TableCell className="py-3">
                             <span
-                              className={`font-bold text-xs px-2.5 py-1 rounded-md ${
-                                linha.tipo_servico === "CLARO"
-                                  ? "bg-red-50 text-red-700 border border-red-200"
-                                  : linha.tipo_servico === "VIVO"
-                                    ? "bg-purple-50 text-purple-700 border border-purple-200"
-                                    : "bg-muted text-white border border-border"
-                              }`}
+                              className={`font-bold text-xs px-2.5 py-1 rounded-md ${linha.tipo_servico === "CLARO"
+                                ? "bg-red-50 text-red-700 border border-red-200"
+                                : linha.tipo_servico === "VIVO"
+                                  ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                  : "bg-muted text-white border border-border"
+                                }`}
                             >
                               {linha.tipo_servico}
                             </span>
@@ -1421,11 +1419,10 @@ export function PipeSubirRenovacao({ dados, onBack }: ITelaDetalhesProps) {
                           <TableCell className="py-3">
                             <div className="flex items-center justify-center gap-2">
                               <span
-                                className={`w-2.5 h-2.5 rounded-full ${
-                                  linha.linha_ativa
-                                    ? "bg-green-500"
-                                    : "bg-red-500"
-                                }`}
+                                className={`w-2.5 h-2.5 rounded-full ${linha.linha_ativa
+                                  ? "bg-green-500"
+                                  : "bg-red-500"
+                                  }`}
                                 title={linha.linha_ativa ? "Ativa" : "Inativa"}
                               />
                               <span className="text-sm font-bold text-white text-left">

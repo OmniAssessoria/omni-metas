@@ -225,6 +225,7 @@ export const API_OMNI_SINGLE = async ({
       const rawCustomFieldsObj = {
         "Título do Negócio": titleCard,
         Origem: "Claro Sistemas (CPC + EDOC)",
+        "Carteira Territorio": servico.carteira_territorio,
         "Inicio do Contrato": dataInicioFormatada ?? null,
         "Final do Contrato": dataFimFormatada ?? null,
         "Tempo de Contrato": String(mesesContrato) ?? null,

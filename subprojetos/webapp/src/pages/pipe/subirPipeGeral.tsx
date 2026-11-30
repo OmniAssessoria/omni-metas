@@ -769,8 +769,8 @@ export default function PipeSubirGeral() {
                     {loading
                       ? "..."
                       : renovacoes.length +
-                        portabilidades.length +
-                        exclusivos.length}
+                      portabilidades.length +
+                      exclusivos.length}
                   </p>
                 </CardContent>
               </Card>

@@ -1,4 +1,3 @@
-import { MetasConsultor } from "../interfaces/consultor_metas.interface";
 import ConsultorRepository from "../repositories/consultor.repository";
 
 class ConsultorService {
@@ -22,18 +21,6 @@ class ConsultorService {
 
   async buscarMetaMensalPorSeq(seq: number) {
     return this.repo.buscarMetaMensalPorSeq(seq);
-  }
-
-  async criarConsultorMeta(dados: MetasConsultor) {
-    if (!dados.seq_consultor) {
-      throw new Error("CONSULTOR_OBRIGATORIO");
-    }
-
-    if (!dados.data_referencia) {
-      throw new Error("DATA_OBRIGATORIA");
-    }
-
-    return this.repo.criarConsultorMeta(dados);
   }
 
   async atualizarMetaMensal(seq_consultor: number, meta: number) {

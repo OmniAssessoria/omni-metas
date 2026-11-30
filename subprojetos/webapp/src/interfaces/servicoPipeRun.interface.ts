@@ -29,6 +29,7 @@ export interface IServicoPipeRun {
   empresa_docdrive: string | null;
   empresa_cliente_ativo: boolean | null;
   endereco: string | null;
+  carteira_territorio: string | null;
   decisor_nome: string | null;
   decisor_cpf: string | null;
   decisor_numero: string | null;

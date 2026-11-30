@@ -1,4 +1,3 @@
-import { MetasConsultor } from "../interfaces/consultor_metas.interface.js";
 import pool from "../module/postgresdb/conexao.js";
 
 export default class ConsultorRepository {
@@ -129,29 +128,6 @@ export default class ConsultorRepository {
 
     const result = await pool.query(query, [seq]);
     return result.rows;
-  }
-
-  async criarConsultorMeta(dados: MetasConsultor) {
-    const query = `
-            INSERT INTO omni.consultor_metas
-            (
-                seq_consultor,
-                data_referencia,
-                valor_dia
-            )
-            VALUES ($1,$2,$3)
-            RETURNING *
-        `;
-
-    const values = [
-      dados.seq_consultor,
-      dados.data_referencia,
-      dados.valor_dia,
-    ];
-
-    const result = await pool.query(query, values);
-
-    return result.rows[0];
   }
 
   async buscarConsultoresDisponiveis(
