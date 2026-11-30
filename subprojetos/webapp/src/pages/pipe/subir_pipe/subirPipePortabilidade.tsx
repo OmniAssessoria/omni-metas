@@ -1241,7 +1241,7 @@ export function PipeSubirPortabilidade({ dados, onBack }: ITelaDetalhesProps) {
                               {item.servico_docdrive || "-"}
                             </TableCell>
                             <TableCell className="text-right text-white">
-                              {formatarDataApenasDia(item.carteira_territorio)}
+                              {item.carteira_territorio}
                             </TableCell>
                             <TableCell className="text-center">
                               <div className="flex justify-center gap-2">
