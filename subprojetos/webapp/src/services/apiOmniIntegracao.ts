@@ -18,6 +18,36 @@ import {
   URL_OMNI_API,
 } from "./omniGeradorLayoutService";
 
+interface RotaFunilConfig {
+  pipelineId: string;
+  stageId: string;
+  descricao: string;
+}
+
+const FUNIL_PADRAO: RotaFunilConfig = {
+  pipelineId: "manual_a0c1018c-10e2-4088-b4db-074acbcc1eed",
+  stageId: "manual_12342f70-1730-43eb-8ee8-ea9cf8674637",
+  descricao: "Funil Padrão",
+};
+
+const ROTAS_FUNIL_POR_CONSULTOR: Record<string, RotaFunilConfig> = {
+  "leticia.ohara@omniassessoria.com.br": {
+    pipelineId: "tn8gypqoymt0zyhz77b6jfaw",
+    stageId: "ku4y3zyb0k9qcspe8ckpxm7q",
+    descricao: "Funil Exclusivo Letícia",
+  },
+  "aline.araujo@omniassessoria.com.br": {
+    pipelineId: "o0ckyauq2sfgkf629schxxmp",
+    stageId: "sbj51bvf1y2mofenuekqvnwt",
+    descricao: "Funil Exclusivo Aline/Carolina",
+  },
+  "carolina.souza@omniassessoria.com.br": {
+    pipelineId: "o0ckyauq2sfgkf629schxxmp",
+    stageId: "sbj51bvf1y2mofenuekqvnwt",
+    descricao: "Funil Exclusivo Aline/Carolina",
+  },
+};
+
 export const API_OMNI_SINGLE = async ({
   servicos,
   tipoOperacao,
@@ -30,10 +60,15 @@ export const API_OMNI_SINGLE = async ({
   let pulados = 0;
   let duplicados = 0;
 
-  const pipelinesDuplicidade = [
-    "tn8gypqoymt0zyhz77b6jfaw",
-    "manual_a0c1018c-10e2-4088-b4db-074acbcc1eed",
-  ];
+  // Inclui automaticamente o funil padrão + todos os funis exclusivos sem repetição
+  const pipelinesDuplicidade = Array.from(
+    new Set([
+      FUNIL_PADRAO.pipelineId,
+      ...Object.values(ROTAS_FUNIL_POR_CONSULTOR).map(
+        (rota) => rota.pipelineId,
+      ),
+    ]),
+  );
 
   for (const servico of servicos) {
     console.log(
@@ -288,14 +323,17 @@ export const API_OMNI_SINGLE = async ({
         }
       }
 
-      let pipelineDefinido = "manual_a0c1018c-10e2-4088-b4db-074acbcc1eed";
-      let stageDefinido = "manual_12342f70-1730-43eb-8ee8-ea9cf8674637";
+      const rotaExclusiva = ROTAS_FUNIL_POR_CONSULTOR[emailConsultor];
+      const pipelineDefinido = rotaExclusiva
+        ? rotaExclusiva.pipelineId
+        : FUNIL_PADRAO.pipelineId;
+      const stageDefinido = rotaExclusiva
+        ? rotaExclusiva.stageId
+        : FUNIL_PADRAO.stageId;
 
-      if (emailConsultor === "leticia.ohara@omniassessoria.com.br") {
-        pipelineDefinido = "tn8gypqoymt0zyhz77b6jfaw";
-        stageDefinido = "ku4y3zyb0k9qcspe8ckpxm7q";
+      if (rotaExclusiva) {
         console.log(
-          `[Omni] 🔄 Roteamento Exclusivo Aplicado: Pipeline e Stage alterados para a consultora Letícia.`,
+          `[Omni] 🔄 Roteamento Exclusivo Aplicado (${rotaExclusiva.descricao}): Pipeline [${pipelineDefinido}] | Stage [${stageDefinido}] para [${emailConsultor}].`,
         );
       }
 
@@ -306,11 +344,7 @@ export const API_OMNI_SINGLE = async ({
           `[Passo Pré-Voo] 🔎 Verificando se o CNPJ ${cnpjLimpo} já foi trabalhado pelo consultor: ${emailConsultor}...`,
         );
 
-        const variacoesDeCnpj = [
-          cnpjLimpo,
-          cnpjFormatado,
-          servico.cnpj,
-        ];
+        const variacoesDeCnpj = [cnpjLimpo, cnpjFormatado, servico.cnpj];
 
         for (const pipelineAlvo of pipelinesDuplicidade) {
           if (leadJaTrabalhadoPeloConsultor) break;
@@ -327,10 +361,10 @@ export const API_OMNI_SINGLE = async ({
               const checkResponse = await axios.get(`${URL_OMNI_API}/deals`, {
                 params: {
                   pipelineId: pipelineAlvo,
-                  status: "all", 
-                  ownerId: emailConsultor, 
-                  q: termoBusca, 
-                  limit: 200, 
+                  status: "all",
+                  ownerId: emailConsultor,
+                  q: termoBusca,
+                  limit: 200,
                 },
                 headers: {
                   Authorization: `Bearer ${TOKEN_AXION}`,
@@ -387,7 +421,7 @@ export const API_OMNI_SINGLE = async ({
       };
 
       console.log(
-        `[Passo 1] 🚀 Criando Negócio na API Omni (Pipeline Local, Etapa: Entrada)...`,
+        `[Passo 1] 🚀 Criando Negócio na API Omni (Pipeline: ${pipelineDefinido}, Etapa: ${stageDefinido})...`,
       );
 
       const responseCreation = await axios.post(
