@@ -3,7 +3,18 @@ import ServicoClaroService from "../services/servico_claro.service.js";
 import LoggerHelper from "../helpers/logger.help.js";
 
 const TOKEN_OMNI_CRM = process.env.TOKEN_API_KEY;
-const PIPELINE_LOCAL_ID = "manual_a0c1018c-10e2-4088-b4db-074acbcc1eed";
+const PIPELINES_LOCAL_IDS = [
+  "manual_e19b30dd-f375-439b-80c4-269aa9799bd6",
+  "manual_d9c8c755-e4a3-4837-ad88-946a677b3115",
+  "manual_99b2d28b-304d-49e7-a9a5-5fbf1cfede55",
+  "494d60893df4dff8a4337a4c",
+  "manual_a0c1018c-10e2-4088-b4db-074acbcc1eed",
+  "o0ckyauq2sfgkf629schxxmp",
+  "tn8gypqoymt0zyhz77b6jfaw",
+  "hkrj9dy1w5zlwd4cey1d6mdl",
+  "mgwlr53x1m6w8w66fvotjtxl",
+  "shkr1sq4xzt13zmzn4fm0vcd",
+];
 
 export default class CronServicoTelecomSincronizar {
   private servicoClaroService: ServicoClaroService;
@@ -104,26 +115,32 @@ export default class CronServicoTelecomSincronizar {
       `[CRON OMNI CRM] Sincronização iniciada: ${dataFormatada}`,
     );
 
-    const filtrosComuns = {
-      pipelineId: PIPELINE_LOCAL_ID,
-      closedFrom: dataFormatada,
-      closedTo: dataFormatada,
-    };
-
     try {
-      this.logger.info(`[CRON OMNI CRM] Coletando registros [GANHO]...`);
-      const ganhos = await this.buscarTodosOsDealsPorCursor({
-        status: "won",
-        ...filtrosComuns,
-      });
-      dealsBrutos.push(...ganhos);
+      for (const pipelineId of PIPELINES_LOCAL_IDS) {
+        const filtrosComuns = {
+          pipelineId,
+          closedFrom: dataFormatada,
+          closedTo: dataFormatada,
+        };
 
-      this.logger.info(`[CRON OMNI CRM] Coletando registros [PERDIDO]...`);
-      const perdas = await this.buscarTodosOsDealsPorCursor({
-        status: "lost",
-        ...filtrosComuns,
-      });
-      dealsBrutos.push(...perdas);
+        this.logger.info(
+          `[CRON OMNI CRM] Coletando registros [GANHO] - Funil: ${pipelineId}...`,
+        );
+        const ganhos = await this.buscarTodosOsDealsPorCursor({
+          status: "won",
+          ...filtrosComuns,
+        });
+        dealsBrutos.push(...ganhos);
+
+        this.logger.info(
+          `[CRON OMNI CRM] Coletando registros [PERDIDO] - Funil: ${pipelineId}...`,
+        );
+        const perdas = await this.buscarTodosOsDealsPorCursor({
+          status: "lost",
+          ...filtrosComuns,
+        });
+        dealsBrutos.push(...perdas);
+      }
 
       if (dealsBrutos.length === 0) {
         this.logger.info(

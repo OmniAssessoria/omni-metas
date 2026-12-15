@@ -28,7 +28,7 @@ function obterIpLocal() {
 async function Servidor() {
   const server = app.listen(3333, "0.0.0.0", () => {
     const ipRede = obterIpLocal();
-    
+
     logger.info(`🚀 Servidor inicializado com sucesso!`);
     logger.info(`📡 Acesso Local (sua máquina): http://localhost:3333`);
     logger.info(`🌐 Acesso na Rede (outras máquinas): http://${ipRede}:3333`);
@@ -57,7 +57,6 @@ async function Servidor() {
       },
       { timezone: "America/Sao_Paulo" },
     );
-
 
     // ====================================================================
     // CRON JOB: ROTINA DE DISPAROS WHATSAPP (Exemplo: 20:00)
