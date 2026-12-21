@@ -20,10 +20,6 @@ class RotasServicoClaro {
       "/servico-claro/piperun/renovacao",
       this.servicoClaroController.buscarServicosClaroPipeRenovacao,
     );
-    this.router.get(
-      "/servico-claro/piperun/exclusivo",
-      this.servicoClaroController.buscarServicosClaroPipeExclusivo,
-    );
     this.router.patch(
       "/servico-claro/piperun/sincronizar",
       this.servicoClaroController.sincronizarDados,

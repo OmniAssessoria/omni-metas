@@ -41,7 +41,6 @@ import { extrairTelefonesEmpresaDaObservacao } from "@/utils/formatarTelefonesLi
 import { extrairEFormatarTelefonesDecisor } from "@/utils/formatarTelefonesDecisor.util";
 import ConsultorBD from "@/interfaces/consutorDb.interface";
 import { compilarOportunidadesDinamico } from "@/services/hook/hookApiRunTotalServicoConsultor";
-import { PipeSubirExclusivo } from "./subir_pipe/subirPipeExclusivos";
 
 export interface ITelaDetalhesProps {
   dados: IServicoPipeRun[];
@@ -197,27 +196,22 @@ export default function PipeSubirGeral() {
         }
       };
 
-      const [dadosR_brutos, dadosP_brutos, dadosE_brutos] = await Promise.all([
+      const [dadosR_brutos, dadosP_brutos] = await Promise.all([
         fetchSeguro("/api/servico-claro/piperun/renovacao"),
         fetchSeguro("/api/servico-claro/piperun/portabilidade"),
-        fetchSeguro("/api/servico-claro/piperun/exclusivo"),
       ]);
 
       const dadosR = filtrarPorRegraGeral(dadosR_brutos, "RENOVACAO");
       const dadosP = filtrarPorRegraGeral(dadosP_brutos, "PORTABILIDADE");
-      const dadosE = filtrarPorRegraGeral(dadosE_brutos, "EXCLUSIVO");
 
       setRenovacoes(dadosR);
       setPortabilidades(dadosP);
-      setExclusivos(dadosE);
 
       setFilteredRenovacoes(dadosR);
       setFilteredPortabilidades(dadosP);
-      setFilteredExclusivos(dadosE);
 
       sessionStorage.setItem("cache_renovacoes", JSON.stringify(dadosR));
       sessionStorage.setItem("cache_portabilidades", JSON.stringify(dadosP));
-      sessionStorage.setItem("cache_exclusivos", JSON.stringify(dadosE));
 
       const msg = isManualRefresh
         ? "Dados atualizados e cacheados com sucesso!"
@@ -478,10 +472,6 @@ export default function PipeSubirGeral() {
         dados={portabilidades}
         onBack={() => setView("geral")}
       />
-    );
-  if (view === "exclusivo")
-    return (
-      <PipeSubirExclusivo dados={exclusivos} onBack={() => setView("geral")} />
     );
 
   return (

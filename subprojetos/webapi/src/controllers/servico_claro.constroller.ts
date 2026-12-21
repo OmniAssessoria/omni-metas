@@ -14,8 +14,6 @@ class ServicoClaroController {
       this.buscarServicosClaroPipePortabilidade.bind(this);
     this.buscarServicosClaroPipeRenovacao =
       this.buscarServicosClaroPipeRenovacao.bind(this);
-    this.buscarServicosClaroPipeExclusivo =
-      this.buscarServicosClaroPipeExclusivo.bind(this);
     this.atualizarStatusCrm = this.atualizarStatusCrm.bind(this);
     this.sincronizarDados = this.sincronizarDados.bind(this);
     this.obterTodosMotivosDeclinio = this.obterTodosMotivosDeclinio.bind(this);
@@ -66,27 +64,6 @@ class ServicoClaroController {
       res.status(500).json({
         status: false,
         mensagem: "Erro ao buscar serviços em renovação.",
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async buscarServicosClaroPipeExclusivo(
-    req: Request,
-    res: Response,
-  ): Promise<void> {
-    try {
-      const servicos =
-        await this.servicoClaroService.listarExclusivoPendentes();
-      res.status(200).json({
-        status: true,
-        mensagem: "Serviços Claro (Exclusivo) encontrados com sucesso.",
-        dados: servicos,
-      });
-    } catch (error: any) {
-      res.status(500).json({
-        status: false,
-        mensagem: "Erro ao buscar serviços em exclusivos.",
         detalhes: error.message,
       });
     }

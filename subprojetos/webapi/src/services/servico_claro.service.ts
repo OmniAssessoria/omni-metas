@@ -26,11 +26,6 @@ class ServicoClaroService {
     return dados && dados.length > 0 ? dados : [];
   }
 
-  async listarExclusivoPendentes() {
-    const dados = await this.repository.buscarServicosClaroPipeExclusivo();
-    return dados && dados.length > 0 ? dados : [];
-  }
-
   async marcarComoEnviadoCrm(seq_claro: number) {
     if (!seq_claro) {
       throw new Error("O identificador do serviço (seq_claro) é obrigatório.");

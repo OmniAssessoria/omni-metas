@@ -179,20 +179,6 @@ export default class ServicoClaroRepository {
     }
   }
 
-  async buscarServicosClaroPipeExclusivo() {
-    const query = `SELECT * FROM omni.api_subir_exclusivo;`;
-    try {
-      const result = await pool.query(query);
-      return result.rows;
-    } catch (error) {
-      console.error(
-        "[ServicoClaroRepository] Erro ao buscar RENOVAÇÕES:",
-        error,
-      );
-      throw error;
-    }
-  }
-
   async buscarServicosClaroPipeRenovacao() {
     const query = `SELECT * FROM omni.api_subir_renovacao;`;
     try {
