@@ -8,7 +8,6 @@ import { extrairTelefonesEmpresaDaObservacao } from "@/utils/formatarTelefonesLi
 import {
   extrairEAnexarDecisorOmni,
   extrairEAnexarPdfDecisorOmni,
-  gerarEAnexarImagemOmni,
 } from "./omniGeradorLayoutService";
 import { useState } from "react";
 
@@ -337,8 +336,6 @@ export const enviarLeadOmniCrmBdr = async (
       console.log(
         `[Passo 2] ✅ Negócio criado (ID: ${dealIdCriado}). Processando Anexos e Atualização DB Local...`,
       );
-
-      await gerarEAnexarImagemOmni(dealIdCriado, lead, cnpjFormatado, "linhas");
 
       if (lead.docdrive) {
         console.log(
