@@ -28,18 +28,6 @@ class RotasServicoClaro {
       "/servico-claro/piperun/:seq_claro",
       this.servicoClaroController.atualizarStatusCrm,
     );
-    this.router.post(
-      "/servico-claro/layout/imagem-linhas",
-      this.servicoClaroController.gerarLayoutImagemLinhas,
-    );
-    this.router.post(
-      "/servico-claro/layout/imagem-proposta",
-      this.servicoClaroController.gerarLayoutImagemProposta,
-    );
-    this.router.post(
-      "/servico-claro/layout/imagem-proposta-portabilidade",
-      this.servicoClaroController.gerarLayoutImagemPropostaPortabilidade,
-    );
   }
 
   public retornarRotas(): Router {

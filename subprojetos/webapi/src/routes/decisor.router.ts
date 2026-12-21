@@ -20,6 +20,10 @@ class RotasDecisor {
       "/armazenamento-local/buscar-decisor-pdf",
       this.decisorController.buscarPdfDecisorLocal,
     );
+    this.router.post(
+      "/armazenamento-local/buscar-fatura-pdf",
+      this.decisorController.buscarPdfFaturaLocal,
+    );
   }
 
   public retornarRotas(): Router {

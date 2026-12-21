@@ -13,7 +13,7 @@ import formatarObservacaoPlanosLinhas from "@/utils/formatarObservacao.util";
 import {
   extrairEAnexarDecisorOmni,
   extrairEAnexarPdfDecisorOmni,
-  gerarEAnexarImagemOmni,
+  extrairEAnexarPdfFaturaOmni,
   TOKEN_AXION,
   URL_OMNI_API,
 } from "./omniGeradorLayoutService";
@@ -439,45 +439,17 @@ export const API_OMNI_SINGLE = async ({
 
       if (dealIdCriado) {
         console.log(
-          `[Passo 2] ✅ Negócio criado (ID: ${dealIdCriado}). Iniciando anexos de arquivos Omni...`,
+          `[Passo 2] ✅ Negócio criado (ID: ${dealIdCriado}). Iniciando anexos de arquivos locais no Omni...`,
         );
 
-        await gerarEAnexarImagemOmni(
-          dealIdCriado,
-          servico,
-          cnpjFormatado,
-          "linhas",
-        );
-
-        if (indicacaoNormalizada === "RENOVACAO") {
-          await gerarEAnexarImagemOmni(
-            dealIdCriado,
-            servico,
-            cnpjFormatado,
-            "proposta",
-          );
-        }
-
-        const isCenarioPortabilidade =
-          indicacaoNormalizada === "PORTABILIDADE" ||
-          indicacaoNormalizada === "PRAZO EXCEDIDO" ||
-          indicacaoNormalizada === "PRAZO LIMITADO";
-
-        if (isCenarioPortabilidade) {
-          await gerarEAnexarImagemOmni(
-            dealIdCriado,
-            servico,
-            cnpjFormatado,
-            "portabilidade",
-          );
-        }
+        const tarefasAnexos: Promise<any>[] = [];
 
         if (servico.servico_docdrive) {
           console.log(
             `[Orquestrador] Processando arquivos locais do Decisor para o Deal ${dealIdCriado}...`,
           );
 
-          await Promise.allSettled([
+          tarefasAnexos.push(
             extrairEAnexarDecisorOmni(
               dealIdCriado,
               servico.servico_docdrive,
@@ -489,7 +461,26 @@ export const API_OMNI_SINGLE = async ({
               servico.servico_docdrive,
               cnpjLimpo,
             ),
-          ]);
+          );
+        }
+
+        // Busca o PDF de Fatura na mesma pasta do decisor (ou fallback Claro/{cnpjLimpo} no backend)
+        if (servico.servico_docdrive || cnpjLimpo) {
+          console.log(
+            `[Orquestrador] Processando PDF da Fatura para o Deal ${dealIdCriado}...`,
+          );
+
+          tarefasAnexos.push(
+            extrairEAnexarPdfFaturaOmni(
+              dealIdCriado,
+              servico.servico_docdrive || "",
+              cnpjLimpo,
+            ),
+          );
+        }
+
+        if (tarefasAnexos.length > 0) {
+          await Promise.allSettled(tarefasAnexos);
         }
 
         sucessos++;

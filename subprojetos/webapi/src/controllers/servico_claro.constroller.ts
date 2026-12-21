@@ -1,14 +1,11 @@
 import { Request, Response } from "express";
 import ServicoClaroService from "../services/servico_claro.service.js";
-import GeradorImagemLayoutService from "../services/gerador_imagem_layout.service.js";
 
 class ServicoClaroController {
   private servicoClaroService: ServicoClaroService;
-  private geradorImagemLayoutService: GeradorImagemLayoutService;
 
   constructor() {
     this.servicoClaroService = new ServicoClaroService();
-    this.geradorImagemLayoutService = new GeradorImagemLayoutService();
 
     this.buscarServicosClaroPipePortabilidade =
       this.buscarServicosClaroPipePortabilidade.bind(this);
@@ -21,10 +18,6 @@ class ServicoClaroController {
     this.buscarDashboardBase = this.buscarDashboardBase.bind(this);
     this.buscarDashboardPorIndicacao =
       this.buscarDashboardPorIndicacao.bind(this);
-    this.gerarLayoutImagemLinhas = this.gerarLayoutImagemLinhas.bind(this);
-    this.gerarLayoutImagemProposta = this.gerarLayoutImagemProposta.bind(this);
-    this.gerarLayoutImagemPropostaPortabilidade =
-      this.gerarLayoutImagemPropostaPortabilidade.bind(this);
   }
 
   async buscarServicosClaroPipePortabilidade(
@@ -225,147 +218,6 @@ class ServicoClaroController {
       res.status(statusCode).json({
         status: false,
         mensagem: `Erro ao buscar dados do dashboard para a indicação: ${req.params.tipo_indicacao}`,
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async gerarLayoutImagemLinhas(req: Request, res: Response): Promise<void> {
-    try {
-      const { seq_empresa, razao, cnpj } = req.body;
-
-      console.log(
-        `[API POST] Gerando layout Base64 para Empresa SEQ: ${seq_empresa} | ${razao}`,
-      );
-
-      if (!seq_empresa || isNaN(Number(seq_empresa))) {
-        res.status(400).json({
-          status: false,
-          mensagem:
-            "O parâmetro seq_empresa é obrigatório e deve ser numérico.",
-        });
-        return;
-      }
-
-      const resultado =
-        await this.geradorImagemLayoutService.gerarLayoutInfoLinhas(
-          Number(seq_empresa),
-          razao,
-          cnpj,
-        );
-
-      res.status(200).json({
-        status: true,
-        mensagem: "Proposta gerada em Base64 com sucesso.",
-        dados: {
-          imagem: resultado.imagem_base64,
-          metricas: resultado.analise,
-        },
-      });
-    } catch (error: any) {
-      console.error(
-        `[API POST ERROR] Falha ao gerar layout de linhas:`,
-        error.message,
-      );
-      res.status(500).json({
-        status: false,
-        mensagem: "Erro interno na renderização da proposta comercial.",
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async gerarLayoutImagemProposta(req: Request, res: Response): Promise<void> {
-    try {
-      const { seq_empresa, razao, cnpj } = req.body;
-
-      console.log(
-        `[API POST] Gerando PROPOSTA em Base64 para Empresa SEQ: ${seq_empresa} | ${razao}`,
-      );
-
-      if (!seq_empresa || isNaN(Number(seq_empresa))) {
-        res.status(400).json({
-          status: false,
-          mensagem:
-            "O parâmetro seq_empresa é obrigatório e deve ser numérico.",
-        });
-        return;
-      }
-
-      const resultado =
-        await this.geradorImagemLayoutService.gerarLayoutImagemProposta(
-          Number(seq_empresa),
-          razao || "Empresa Não Informada",
-          cnpj || "CNPJ Não Informado",
-        );
-
-      res.status(200).json({
-        status: true,
-        mensagem: "Proposta Comercial gerada em Base64 com sucesso.",
-        dados: {
-          imagem: resultado.imagem_base64,
-          metricas: resultado.analise,
-        },
-      });
-    } catch (error: any) {
-      console.error(
-        `[API POST ERROR] Falha ao gerar proposta comercial:`,
-        error.message,
-      );
-      res.status(500).json({
-        status: false,
-        mensagem:
-          "Erro interno na renderização da proposta comercial multiplano.",
-        detalhes: error.message,
-      });
-    }
-  }
-
-  async gerarLayoutImagemPropostaPortabilidade(
-    req: Request,
-    res: Response,
-  ): Promise<void> {
-    try {
-      const { seq_empresa, razao, cnpj } = req.body;
-
-      console.log(
-        `[API POST] Gerando PROPOSTA PORTABILIDADE em Base64 para Empresa SEQ: ${seq_empresa} | ${razao}`,
-      );
-
-      if (!seq_empresa || isNaN(Number(seq_empresa))) {
-        res.status(400).json({
-          status: false,
-          mensagem:
-            "O parâmetro seq_empresa é obrigatório e deve ser numérico.",
-        });
-        return;
-      }
-
-      const resultado =
-        await this.geradorImagemLayoutService.gerarImagemPropostaPortabilidade(
-          Number(seq_empresa),
-          razao || "Empresa Não Informada",
-          cnpj || "CNPJ Não Informado",
-        );
-
-      res.status(200).json({
-        status: true,
-        mensagem:
-          "Proposta Comercial de Portabilidade gerada em Base64 com sucesso.",
-        dados: {
-          imagem: resultado.imagem_base64,
-          metricas: resultado.analise,
-        },
-      });
-    } catch (error: any) {
-      console.error(
-        `[API POST ERROR] Falha ao gerar proposta comercial de portabilidade:`,
-        error.message,
-      );
-      res.status(500).json({
-        status: false,
-        mensagem:
-          "Erro interno na renderização da proposta comercial multiplano.",
         detalhes: error.message,
       });
     }
