@@ -60,7 +60,7 @@ export default function DisparosWhatsapp() {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const getBaseUrl = () => {
-    let url = API.defaults.baseURL || "http://192.168.0.149:3333";
+    let url = API.defaults.baseURL || "http://192.168.0.150:3333";
     if (url.endsWith("/")) url = url.slice(0, -1);
     if (url.endsWith("/api")) url = url.slice(0, -4);
     return url;

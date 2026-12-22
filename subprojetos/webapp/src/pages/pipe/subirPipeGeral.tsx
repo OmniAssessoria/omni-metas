@@ -12,7 +12,6 @@ import {
   X,
   Wallet,
   Users,
-  Target,
 } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import API from "@/services/api";
