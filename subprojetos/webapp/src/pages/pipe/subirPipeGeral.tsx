@@ -733,20 +733,6 @@ export default function PipeSubirGeral() {
                 </CardContent>
               </Card>
 
-              <Card className="hover:border-primary/50 transition-colors border-yellow-500/30">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-yellow-600">
-                    Total Exclusivos
-                  </CardTitle>
-                  <Target className="h-4 w-4 text-yellow-600" />
-                </CardHeader>
-                <CardContent>
-                  <p className="text-4xl font-bold text-yellow-600">
-                    {loading ? "..." : exclusivos.length}
-                  </p>
-                </CardContent>
-              </Card>
-
               <Card className="bg-primary shadow-lg">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium text-primary-foreground/90">
@@ -783,14 +769,6 @@ export default function PipeSubirGeral() {
                 >
                   <ArrowRightLeft className="mr-2 h-5 w-5" /> Tela de
                   Portabilidade
-                </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  className="h-16 px-10 border-2 border-yellow-600 text-yellow-600 hover:bg-yellow-50 text-lg w-full cursor-pointer sm:w-auto shadow-md"
-                  onClick={() => setView("exclusivo")}
-                >
-                  <Target className="mr-2 h-5 w-5" /> Tela de Exclusivos
                 </Button>
               </CardContent>
             </Card>
