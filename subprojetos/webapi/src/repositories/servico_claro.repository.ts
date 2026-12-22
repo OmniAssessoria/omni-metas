@@ -180,7 +180,73 @@ export default class ServicoClaroRepository {
   }
 
   async buscarServicosClaroPipeRenovacao() {
-    const query = `SELECT * FROM omni.api_subir_renovacao;`;
+    const query = `
+        SELECT 
+          s.seq_claro,
+          s.seq_empresa,
+          s.seq_consultor,
+          s.observacao,
+          s.classificacao_contrato,
+          s.dt_fim_contrato,
+          s.indicacao,
+          s.carteira,
+          s.dt_fechamento,
+          s.observacao_fechamento,
+          s.dt_ultima_leitura,
+          s.docdrive AS servico_docdrive,
+          s.situacao AS servico_claro_situacao,
+          s.edoc AS servico_claro_edoc,
+          s.cpc AS servico_claro_cpc,
+          s.crm AS servico_claro_crm,
+          s.ativo AS servico_claro_ativo,
+          s.fixa,
+          e.cnpj,
+          e.razao,
+          e.qtd_servico_claro,
+          e.seq_empresa AS empresa_seq_empresa,
+          e.seq_decisor AS empresa_seq_decisor,
+          e.faturamento AS empresa_faturamento,
+          e.qtd_servico_vivo AS empresa_qtd_servico_vivo,
+          e.qtd_servico_onvox AS empresa_qtd_servico_onvox,
+          e.docdrive AS empresa_docdrive,
+          e.cliente_ativo AS empresa_cliente_ativo,
+          e.endereco,
+          e.carteira_territorio,
+          d.nome AS decisor_nome,
+          d.cpf AS decisor_cpf,
+          d.numero AS decisor_numero,
+          d.numero_observacao AS decisor_num_obs,
+          d.email AS decisor_email,
+          d.seq_decisor AS decisor_seq_decisor,
+          d.seq_empresa AS decisor_seq_empresa,
+          d.email_observacao AS decisor_email_observacao,
+          d.google_fontes_telefones AS decisor_google_fontes_telefones,
+          d.google_fontes_emails AS decisor_google_fontes_emails,
+          d.google_fontes_sites AS decisor_google_fontes_sites,
+          d.google_fontes_nomes_fantasia AS decisor_google_fontes_nomes_fantasia,
+          d.numero_valido_meta AS decisor_numero_valido_meta,
+          d.site_empresarial_telefones,
+          d.site_empresarial_emails,
+          c.codigo_crm,
+          c.nome AS consultor_nome,
+          c.seq_consultor AS consultor_seq_consultor,
+          c.email AS consultor_email,
+          c.perfil_indicacao AS consultor_perfil_indicacao,
+          c.perfil_qtd_linhas_min AS consultor_perfil_qtd_linhas_min,
+          c.perfil_qtd_linhas_max AS consultor_perfil_qtd_linhas_max,
+          c.meta_mensal AS consultor_meta_mensal
+
+      FROM omni.servico_claro s
+          INNER JOIN omni.empresa e ON s.seq_empresa = e.seq_empresa
+          LEFT JOIN omni.decisor d ON e.seq_empresa = d.seq_empresa
+          LEFT JOIN omni.consultor c ON s.seq_consultor = c.seq_consultor
+      WHERE s.indicacao = 'RENOVACAO'
+          AND s.situacao = 'ABERTO'
+          AND s.cpc = false
+          AND s.crm = false
+          AND e.fev = true
+          AND e.iw = true;
+    `;
     try {
       const result = await pool.query(query);
       return result.rows;
@@ -194,7 +260,73 @@ export default class ServicoClaroRepository {
   }
 
   async buscarServicosClaroPipePortabilidade() {
-    const query = `SELECT * FROM omni.api_subir_portabilidade;`;
+    const query = `
+          SELECT 
+          s.seq_claro,
+          s.seq_empresa,
+          s.seq_consultor,
+          s.observacao,
+          s.classificacao_contrato,
+          s.dt_fim_contrato,
+          s.indicacao,
+          s.dt_fechamento,
+          s.observacao_fechamento,
+          s.situacao AS servico_claro_situacao,
+          s.carteira,
+          s.exclusivo,
+          s.dt_ultima_leitura,
+          s.docdrive AS servico_docdrive,
+          s.edoc AS servico_claro_edoc,
+          s.cpc AS servico_claro_cpc,
+          s.crm AS servico_claro_crm,
+          s.ativo AS servico_claro_ativo,
+          s.fixa,
+          e.cnpj,
+          e.razao,
+          e.qtd_servico_claro,
+          e.seq_empresa AS empresa_seq_empresa,
+          e.seq_decisor AS empresa_seq_decisor,
+          e.faturamento AS empresa_faturamento,
+          e.qtd_servico_vivo AS empresa_qtd_servico_vivo,
+          e.qtd_servico_onvox AS empresa_qtd_servico_onvox,
+          e.docdrive AS empresa_docdrive,
+          e.cliente_ativo AS empresa_cliente_ativo,
+          e.endereco,
+          e.carteira_territorio,
+          d.nome AS decisor_nome,
+          d.cpf AS decisor_cpf,
+          d.numero AS decisor_numero,
+          d.numero_observacao AS decisor_num_obs,
+          d.email AS decisor_email,
+          d.seq_decisor AS decisor_seq_decisor,
+          d.seq_empresa AS decisor_seq_empresa,
+          d.email_observacao AS decisor_email_observacao,
+          d.google_fontes_telefones AS decisor_google_fontes_telefones,
+          d.google_fontes_emails AS decisor_google_fontes_emails,
+          d.google_fontes_sites AS decisor_google_fontes_sites,
+          d.google_fontes_nomes_fantasia AS decisor_google_fontes_nomes_fantasia,
+          d.numero_valido_meta AS decisor_numero_valido_meta,
+          d.site_empresarial_telefones,
+          d.site_empresarial_emails,
+          c.codigo_crm,
+          c.nome AS consultor_nome,
+          c.seq_consultor AS consultor_seq_consultor,
+          c.email AS consultor_email,
+          c.perfil_indicacao AS consultor_perfil_indicacao,
+          c.perfil_qtd_linhas_min AS consultor_perfil_qtd_linhas_min,
+          c.perfil_qtd_linhas_max AS consultor_perfil_qtd_linhas_max,
+          c.meta_mensal AS consultor_meta_mensal
+      FROM omni.servico_claro s
+          INNER JOIN omni.empresa e ON s.seq_empresa = e.seq_empresa
+          LEFT JOIN omni.decisor d ON e.seq_empresa = d.seq_empresa
+          LEFT JOIN omni.consultor c ON s.seq_consultor = c.seq_consultor 
+      WHERE s.indicacao = 'PORTABILIDADE'
+          AND s.situacao = 'ABERTO'
+          AND s.cpc = false
+          AND s.crm = false
+          AND e.fev = true
+          AND e.iw = true;
+    `;
     try {
       const result = await pool.query(query);
       return result.rows;
