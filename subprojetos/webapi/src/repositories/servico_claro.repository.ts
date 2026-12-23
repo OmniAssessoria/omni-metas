@@ -241,11 +241,11 @@ export default class ServicoClaroRepository {
           LEFT JOIN omni.decisor d ON e.seq_empresa = d.seq_empresa
           LEFT JOIN omni.consultor c ON s.seq_consultor = c.seq_consultor
       WHERE s.indicacao = 'RENOVACAO'
-          AND s.situacao = 'ABERTO'
-          AND s.cpc = false
-          AND s.crm = false
-          AND e.fev = true
-          AND e.iw = true;
+        AND s.situacao = 'ABERTO'
+        AND s.cpc = false
+        AND s.crm = false
+        AND e.fev = true
+        AND e.iw = true;  
     `;
     try {
       const result = await pool.query(query);
@@ -325,8 +325,8 @@ export default class ServicoClaroRepository {
           AND s.cpc = false
           AND s.crm = false
           AND e.fev = true
-          AND e.iw = true;
-    `;
+          AND e.iw = true; 
+       `;
     try {
       const result = await pool.query(query);
       return result.rows;
