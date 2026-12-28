@@ -12,6 +12,14 @@ import {
   X,
   Wallet,
   Users,
+  Calendar,
+  CheckCircle2,
+  XCircle,
+  FileJson,
+  Loader2,
+  Database,
+  AlertCircle,
+  PhoneOff,
 } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import API from "@/services/api";
@@ -27,15 +35,6 @@ import {
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
 } from "recharts";
-import { Calendar } from "lucide-react";
-
-import {
-  CheckCircle2,
-  XCircle,
-  FileJson,
-  Loader2,
-  Database,
-} from "lucide-react";
 import { extrairTelefonesEmpresaDaObservacao } from "@/utils/formatarTelefonesLinhasEmpresa.util";
 import { extrairEFormatarTelefonesDecisor } from "@/utils/formatarTelefonesDecisor.util";
 import ConsultorBD from "@/interfaces/consutorDb.interface";
@@ -52,22 +51,38 @@ export interface IApiResponse {
   dados: IServicoPipeRun[];
 }
 
-type ViewState = "geral" | "renovacao" | "portabilidade" | "exclusivo";
+type ViewState = "geral" | "renovacao" | "portabilidade";
 type TipoCarteiraFilter = "Todos" | "Carteira" | "Renov/Port";
 
-const filtrarPorRegraGeral = (dados: any[], indicacaoPadrao: string) => {
-  if (!Array.isArray(dados)) return [];
+interface IResultadoClassificacao {
+  aprovados: IServicoPipeRun[];
+  foraPorUmaLinha: IServicoPipeRun[];
+  foraPorDdd: IServicoPipeRun[];
+  foraRenovacaoDdd11: IServicoPipeRun[];
+}
 
-  return dados.filter((item) => {
-    if (item.exclusivo === true || indicacaoPadrao === "EXCLUSIVO") {
-      return true;
-    }
+const classificarPorRegraGeral = (
+  dados: IServicoPipeRun[],
+  indicacaoPadrao: "RENOVACAO" | "PORTABILIDADE",
+): IResultadoClassificacao => {
+  const resultado: IResultadoClassificacao = {
+    aprovados: [],
+    foraPorUmaLinha: [],
+    foraPorDdd: [],
+    foraRenovacaoDdd11: [],
+  };
 
+  if (!Array.isArray(dados)) return resultado;
+
+  for (const item of dados) {
+    // 1. Regra obrigatória: somente serviços com 2 ou mais linhas
     const qtdLinhas = Number(item.qtd_servico_claro) || 0;
     if (qtdLinhas < 2) {
-      return false;
+      resultado.foraPorUmaLinha.push(item);
+      continue;
     }
 
+    // 2. Extração de DDD (empresa -> fallback decisor)
     const resEmpresa = extrairTelefonesEmpresaDaObservacao(
       item.observacao || "",
     );
@@ -79,20 +94,25 @@ const filtrarPorRegraGeral = (dados: any[], indicacaoPadrao: string) => {
     const dddEmp = resEmpresa.dddPrincipal;
     const dddDec = resDecisor.dddPrincipal;
     const dddFinal = dddEmp !== "00" ? dddEmp : dddDec !== "00" ? dddDec : "00";
-
     const dddNum = parseInt(dddFinal, 10);
 
+    // 3. Regra de DDD entre 11 e 19
     if (isNaN(dddNum) || dddNum < 11 || dddNum > 19) {
-      return false;
+      resultado.foraPorDdd.push(item);
+      continue;
     }
 
+    // 4. Regra de bloqueio de DDD 11 para Renovação
     const indicacao = item.indicacao || indicacaoPadrao;
     if (indicacao === "RENOVACAO" && dddFinal === "11") {
-      return false;
+      resultado.foraRenovacaoDdd11.push(item);
+      continue;
     }
 
-    return true;
-  });
+    resultado.aprovados.push(item);
+  }
+
+  return resultado;
 };
 
 export default function PipeSubirGeral() {
@@ -100,7 +120,6 @@ export default function PipeSubirGeral() {
   const [loading, setLoading] = useState<boolean>(false);
   const [renovacoes, setRenovacoes] = useState<IServicoPipeRun[]>([]);
   const [portabilidades, setPortabilidades] = useState<IServicoPipeRun[]>([]);
-  const [exclusivos, setExclusivos] = useState<IServicoPipeRun[]>([]);
   const [notification, setNotification] = useState<string | null>(null);
   const [filteredRenovacoes, setFilteredRenovacoes] = useState<
     IServicoPipeRun[]
@@ -108,9 +127,13 @@ export default function PipeSubirGeral() {
   const [filteredPortabilidades, setFilteredPortabilidades] = useState<
     IServicoPipeRun[]
   >([]);
-  const [filteredExclusivos, setFilteredExclusivos] = useState<
-    IServicoPipeRun[]
-  >([]);
+
+  // Contadores visuais das bases barradas pela regra geral
+  const [totalForaUmaLinha, setTotalForaUmaLinha] = useState<number>(0);
+  const [totalForaDdd, setTotalForaDdd] = useState<number>(0);
+  const [totalForaRenovacaoDdd11, setTotalForaRenovacaoDdd11] =
+    useState<number>(0);
+
   const [filtroLinhasAtivo, setFiltroLinhasAtivo] = useState(false);
   const [filtroLinhasValor, setFiltroLinhasValor] = useState(0);
   const [filtroDataAtivo, setFiltroDataAtivo] = useState(false);
@@ -129,7 +152,6 @@ export default function PipeSubirGeral() {
   const [isSyncModalOpen, setIsSyncModalOpen] = useState<boolean>(false);
   const COR_RENOVACAO = "#eab308";
   const COR_PORTABILIDADE = "#3b82f6";
-  const COR_EXCLUSIVO = "#ca8a04";
   const COR_CARTEIRA = "#10b981";
   const COR_FUNDO = "#e5e7eb";
 
@@ -150,91 +172,105 @@ export default function PipeSubirGeral() {
   const [dadosPipelineBolhas, setDadosPipelineBolhas] = useState<any[]>([]);
   const [loadingBolhas, setLoadingBolhas] = useState<boolean>(false);
 
-  const fetchServicos = useCallback(async (isManualRefresh = false) => {
-    setLoading(true);
-    try {
-      if (!isManualRefresh) {
-        const cachedRenovacao = sessionStorage.getItem("cache_renovacoes");
-        const cachedPortabilidade = sessionStorage.getItem(
-          "cache_portabilidades",
-        );
-        const cachedExclusivos = sessionStorage.getItem("cache_exclusivos");
+  const processarDadosBrutos = useCallback(
+    (dadosR_brutos: IServicoPipeRun[], dadosP_brutos: IServicoPipeRun[]) => {
+      const classifR = classificarPorRegraGeral(dadosR_brutos, "RENOVACAO");
+      const classifP = classificarPorRegraGeral(dadosP_brutos, "PORTABILIDADE");
 
-        if (cachedRenovacao && cachedPortabilidade && cachedExclusivos) {
-          const parsedR = filtrarPorRegraGeral(
-            JSON.parse(cachedRenovacao),
-            "RENOVACAO",
-          );
-          const parsedP = filtrarPorRegraGeral(
-            JSON.parse(cachedPortabilidade),
-            "PORTABILIDADE",
-          );
-          const parsedE = filtrarPorRegraGeral(
-            JSON.parse(cachedExclusivos),
-            "EXCLUSIVO",
-          );
+      setRenovacoes(classifR.aprovados);
+      setPortabilidades(classifP.aprovados);
+      setFilteredRenovacoes(classifR.aprovados);
+      setFilteredPortabilidades(classifP.aprovados);
 
-          setRenovacoes(parsedR);
-          setPortabilidades(parsedP);
-          setExclusivos(parsedE);
-          setFilteredRenovacoes(parsedR);
-          setFilteredPortabilidades(parsedP);
-          setFilteredExclusivos(parsedE);
-          setLoading(false);
-          return;
-        }
-      }
-
-      const fetchSeguro = async (url: string) => {
-        try {
-          const res = await API.get<IApiResponse>(url);
-          return res.data?.dados || [];
-        } catch (error) {
-          console.error(`[Aviso] Falha silenciosa ao buscar ${url}:`, error);
-          return [];
-        }
-      };
-
-      const [dadosR_brutos, dadosP_brutos] = await Promise.all([
-        fetchSeguro("/api/servico-claro/piperun/renovacao"),
-        fetchSeguro("/api/servico-claro/piperun/portabilidade"),
-      ]);
-
-      const dadosR = filtrarPorRegraGeral(dadosR_brutos, "RENOVACAO");
-      const dadosP = filtrarPorRegraGeral(dadosP_brutos, "PORTABILIDADE");
-
-      setRenovacoes(dadosR);
-      setPortabilidades(dadosP);
-
-      setFilteredRenovacoes(dadosR);
-      setFilteredPortabilidades(dadosP);
-
-      sessionStorage.setItem("cache_renovacoes", JSON.stringify(dadosR));
-      sessionStorage.setItem("cache_portabilidades", JSON.stringify(dadosP));
-
-      const msg = isManualRefresh
-        ? "Dados atualizados e cacheados com sucesso!"
-        : "Serviços sincronizados.";
-      setNotification(msg);
-      setTimeout(() => setNotification(null), 5000);
-    } catch (error) {
-      console.error("Erro ao buscar serviços:", error);
-      setNotification(
-        "Falha crítica ao buscar os serviços. Verifique a conexão.",
+      setTotalForaUmaLinha(
+        classifR.foraPorUmaLinha.length + classifP.foraPorUmaLinha.length,
       );
-      setTimeout(() => setNotification(null), 5000);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setTotalForaDdd(classifR.foraPorDdd.length + classifP.foraPorDdd.length);
+      setTotalForaRenovacaoDdd11(
+        classifR.foraRenovacaoDdd11.length + classifP.foraRenovacaoDdd11.length,
+      );
+    },
+    [],
+  );
+
+  const fetchServicos = useCallback(
+    async (isManualRefresh = false) => {
+      setLoading(true);
+      try {
+        // Limpa chaves antigas de cache (incluindo exclusivo e cache já filtrado)
+        sessionStorage.removeItem("cache_exclusivos");
+        sessionStorage.removeItem("cache_renovacoes");
+        sessionStorage.removeItem("cache_portabilidades");
+
+        if (!isManualRefresh) {
+          const cachedRenovacaoBruto = sessionStorage.getItem(
+            "cache_renovacoes_brutos",
+          );
+          const cachedPortabilidadeBruto = sessionStorage.getItem(
+            "cache_portabilidades_brutos",
+          );
+
+          if (cachedRenovacaoBruto && cachedPortabilidadeBruto) {
+            processarDadosBrutos(
+              JSON.parse(cachedRenovacaoBruto),
+              JSON.parse(cachedPortabilidadeBruto),
+            );
+            setLoading(false);
+            return;
+          }
+        }
+
+        const fetchSeguro = async (url: string) => {
+          try {
+            const res = await API.get<IApiResponse>(url);
+            return res.data?.dados || [];
+          } catch (error) {
+            console.error(`[Aviso] Falha silenciosa ao buscar ${url}:`, error);
+            return [];
+          }
+        };
+
+        const [dadosR_brutos, dadosP_brutos] = await Promise.all([
+          fetchSeguro("/api/servico-claro/piperun/renovacao"),
+          fetchSeguro("/api/servico-claro/piperun/portabilidade"),
+        ]);
+
+        processarDadosBrutos(dadosR_brutos, dadosP_brutos);
+
+        sessionStorage.setItem(
+          "cache_renovacoes_brutos",
+          JSON.stringify(dadosR_brutos),
+        );
+        sessionStorage.setItem(
+          "cache_portabilidades_brutos",
+          JSON.stringify(dadosP_brutos),
+        );
+
+        const msg = isManualRefresh
+          ? "Dados atualizados e cacheados com sucesso!"
+          : "Serviços sincronizados.";
+        setNotification(msg);
+        setTimeout(() => setNotification(null), 5000);
+      } catch (error) {
+        console.error("Erro ao buscar serviços:", error);
+        setNotification(
+          "Falha crítica ao buscar os serviços. Verifique a conexão.",
+        );
+        setTimeout(() => setNotification(null), 5000);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [processarDadosBrutos],
+  );
 
   useEffect(() => {
     fetchServicos();
   }, [fetchServicos]);
 
   const todosServicos = useMemo(
-    () => [...renovacoes, ...portabilidades, ...exclusivos],
-    [renovacoes, portabilidades, exclusivos],
+    () => [...renovacoes, ...portabilidades],
+    [renovacoes, portabilidades],
   );
 
   const maxLinhas = useMemo(() => {
@@ -328,10 +364,6 @@ export default function PipeSubirGeral() {
     if (consultoresDB.length > 0) fetchDadosBolhas();
   }, [consultoresDB, fetchDadosBolhas]);
 
-  const calcularDiasAtras = (timestamp: number) => {
-    return Math.floor((new Date().getTime() - timestamp) / (1000 * 3600 * 24));
-  };
-
   const hasCarteiraValid = (
     carteiraStr: string | null | undefined,
   ): boolean => {
@@ -345,16 +377,13 @@ export default function PipeSubirGeral() {
   const aplicarFiltros = () => {
     let filtradosR = [...renovacoes];
     let filtradosP = [...portabilidades];
-    let filtradosE = [...exclusivos];
 
     if (filtroTipoCarteira === "Carteira") {
       filtradosR = filtradosR.filter((s) => hasCarteiraValid(s.carteira));
       filtradosP = filtradosP.filter((s) => hasCarteiraValid(s.carteira));
-      filtradosE = filtradosE.filter((s) => hasCarteiraValid(s.carteira));
     } else if (filtroTipoCarteira === "Renov/Port") {
       filtradosR = filtradosR.filter((s) => !hasCarteiraValid(s.carteira));
       filtradosP = filtradosP.filter((s) => !hasCarteiraValid(s.carteira));
-      filtradosE = filtradosE.filter((s) => !hasCarteiraValid(s.carteira));
     }
 
     if (filtroLinhasAtivo) {
@@ -362,9 +391,6 @@ export default function PipeSubirGeral() {
         (s) => (s.qtd_servico_claro || 0) === filtroLinhasValor,
       );
       filtradosP = filtradosP.filter(
-        (s) => (s.qtd_servico_claro || 0) === filtroLinhasValor,
-      );
-      filtradosE = filtradosE.filter(
         (s) => (s.qtd_servico_claro || 0) === filtroLinhasValor,
       );
     }
@@ -380,26 +406,18 @@ export default function PipeSubirGeral() {
           s.dt_ultima_leitura &&
           new Date(s.dt_ultima_leitura).getTime() >= filtroDataValor,
       );
-      filtradosE = filtradosE.filter(
-        (s) =>
-          s.dt_ultima_leitura &&
-          new Date(s.dt_ultima_leitura).getTime() >= filtroDataValor,
-      );
     }
 
     setFilteredRenovacoes(filtradosR);
     setFilteredPortabilidades(filtradosP);
-    setFilteredExclusivos(filtradosE);
   };
 
   const totalR = filteredRenovacoes.length;
   const totalP = filteredPortabilidades.length;
-  const totalE = filteredExclusivos.length;
-  const totalGeral = totalR + totalP + totalE;
+  const totalGeral = totalR + totalP;
   const totalCarteira =
     filteredRenovacoes.filter((s) => hasCarteiraValid(s.carteira)).length +
-    filteredPortabilidades.filter((s) => hasCarteiraValid(s.carteira)).length +
-    filteredExclusivos.filter((s) => hasCarteiraValid(s.carteira)).length;
+    filteredPortabilidades.filter((s) => hasCarteiraValid(s.carteira)).length;
 
   const renderCenterText = (value: number, label: string) => {
     return (
@@ -627,7 +645,6 @@ export default function PipeSubirGeral() {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-6 bg-muted/5">
-                {/* Lógica da listagem mantida idêntica para poupar espaço visual, renderizando logs corretamente */}
                 {logTab === "sucessos" &&
                   syncLogs.sucessos.map((item, idx) => (
                     <div
@@ -702,8 +719,8 @@ export default function PipeSubirGeral() {
         </div>
 
         <div className="w-full flex flex-col gap-8 mt-8 max-w-6xl">
-          <div className="max-h-[300px] overflow-y-auto pr-2 pb-2">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="pr-2 pb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
               <Card className="hover:border-primary/50 transition-colors">
                 <CardHeader className="flex flex-row items-center justify-between pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">
@@ -741,11 +758,43 @@ export default function PipeSubirGeral() {
                 </CardHeader>
                 <CardContent>
                   <p className="text-4xl font-bold text-primary-foreground">
-                    {loading
-                      ? "..."
-                      : renovacoes.length +
-                      portabilidades.length +
-                      exclusivos.length}
+                    {loading ? "..." : renovacoes.length + portabilidades.length}
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-dashed border-amber-500/40 bg-muted/20">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    Bases com 1 Linha
+                  </CardTitle>
+                  <AlertCircle className="h-4 w-4 text-amber-500" />
+                </CardHeader>
+                <CardContent>
+                  <p className="text-4xl font-bold text-amber-500">
+                    {loading ? "..." : totalForaUmaLinha}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Fora da regra (&lt; 2 linhas)
+                  </p>
+                </CardContent>
+              </Card>
+
+              <Card className="border-dashed border-rose-500/40 bg-muted/20">
+                <CardHeader className="flex flex-row items-center justify-between pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    Fora DDD 11 a 19
+                  </CardTitle>
+                  <PhoneOff className="h-4 w-4 text-rose-500" />
+                </CardHeader>
+                <CardContent>
+                  <p className="text-4xl font-bold text-rose-500">
+                    {loading ? "..." : totalForaDdd}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {totalForaRenovacaoDdd11 > 0
+                      ? `Fora da faixa (+${totalForaRenovacaoDdd11} Renov. DDD 11)`
+                      : "DDD inválido ou fora de 11–19"}
                   </p>
                 </CardContent>
               </Card>
@@ -847,9 +896,9 @@ export default function PipeSubirGeral() {
                   className="cursor-pointer text-primary hover:text-primary/80 transition-colors"
                 >
                   {filtroDataAtivo ? (
-                    <ToggleRight className="h-8 w-8 text-green-500" />
+                    <ToggleRight className="h-8 w-8 text-green-500 cursor-pointer" />
                   ) : (
-                    <ToggleLeft className="h-8 w-8 text-muted-foreground" />
+                    <ToggleLeft className="h-8 w-8 text-muted-foreground cursor-pointer" />
                   )}
                 </button>
                 <div className="flex-1 relative group">
@@ -882,7 +931,6 @@ export default function PipeSubirGeral() {
                       data={[
                         { name: "Renovação", value: totalR },
                         { name: "Portabilidade", value: totalP },
-                        { name: "Exclusivo", value: totalE },
                         ...(totalGeral === 0
                           ? [{ name: "Sem Dados", value: 1 }]
                           : []),
@@ -897,7 +945,6 @@ export default function PipeSubirGeral() {
                     >
                       <Cell fill={COR_RENOVACAO} />
                       <Cell fill={COR_PORTABILIDADE} />
-                      <Cell fill={COR_EXCLUSIVO} />
                       {totalGeral === 0 && <Cell fill={COR_FUNDO} />}
                     </Pie>
                     {renderCenterText(totalGeral, "Serviços")}
